@@ -1,6 +1,6 @@
 ﻿// sw.js - offline cache for the app shell + Firebase SDK.
 // After one successful online load, PocketTrack opens and works fully offline.
-const CACHE_NAME = "pockettrack-shell-v14";
+const CACHE_NAME = "pockettrack-shell-v25";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -32,9 +32,12 @@ const SDK_ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
+  const appAssetRequests = APP_ASSETS.map(
+    (asset) => new Request(new URL(asset, self.registration.scope), { cache: "reload" })
+  );
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => Promise.all([cache.addAll(APP_ASSETS), ...SDK_ASSETS.map((u) => cache.add(new Request(u, { mode: "cors" })))]))
+      .then((cache) => Promise.all([cache.addAll(appAssetRequests), ...SDK_ASSETS.map((u) => cache.add(new Request(u, { mode: "cors" })))]))
       .then(() => self.skipWaiting())
   );
 });

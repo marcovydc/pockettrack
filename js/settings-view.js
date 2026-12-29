@@ -19,6 +19,11 @@ export function createSettingsView({
   const authFeedbackEl = document.getElementById("auth-feedback");
   const authSignedOutEl = document.getElementById("auth-signed-out");
   const authSignedInEl = document.getElementById("auth-signed-in");
+  const accountSettingsCards = [
+    document.getElementById("auto-settings-card"),
+    document.getElementById("custom-categories-card"),
+    document.getElementById("backup-storage-card"),
+  ];
   const authEmailEl = document.getElementById("auth-email");
   const authPasswordEl = document.getElementById("auth-password");
   const signInBtn = document.getElementById("sign-in-btn");
@@ -37,11 +42,39 @@ export function createSettingsView({
   const exportCsvBtn = document.getElementById("export-csv");
   const exportJsonBtn = document.getElementById("export-json");
   const settingsStatusEl = document.getElementById("settings-status");
-  let settingsFormLoaded = false;
+  let settingsLoaded = false;
+  let autoDailyFormDirty = false;
+
+  function syncAutoDailyForm() {
+    if (autoDailyFormDirty) return;
+    const autoDaily = getCurrentSettings().autoDailyAllowance || {};
+    autoEnabledEl.checked = Boolean(autoDaily.enabled);
+    autoAmountEl.value = autoDaily.amount_cents ? (autoDaily.amount_cents / 100).toFixed(2) : "";
+    autoNoteEl.value = autoDaily.note || "";
+  }
+
+  function updateSettingsAvailability() {
+    const waitingForSettings = isCloudEnabled() && Boolean(getCurrentUser()) && !settingsLoaded;
+    const canEdit = !isCloudEnabled() || (Boolean(getCurrentUser()) && settingsLoaded);
+    autoEnabledEl.disabled = !canEdit;
+    autoAmountEl.disabled = !canEdit;
+    autoNoteEl.disabled = !canEdit;
+    autoSaveBtn.disabled = !canEdit;
+    customCategoryInputEl.disabled = !canEdit;
+    customCategoryAddBtn.disabled = !canEdit;
+    if (waitingForSettings) {
+      setStatus(autoStatusEl, "Loading saved account settings...");
+    } else if (autoStatusEl.textContent === "Loading saved account settings...") {
+      setStatus(autoStatusEl, "");
+    }
+  }
 
   function updateAuthUI() {
     const cloudEnabled = isCloudEnabled();
     const currentUser = getCurrentUser();
+    const showAccountSettings = !cloudEnabled || Boolean(currentUser);
+    accountSettingsCards.forEach((card) => card.classList.toggle("hidden", !showAccountSettings));
+    updateSettingsAvailability();
     if (!cloudEnabled) {
       authStateEl.textContent = "Local only";
       authStateEl.className = "account-badge local";
@@ -110,6 +143,7 @@ export function createSettingsView({
     try {
       setStatus(authFeedbackEl, "Opening Google sign-in...");
       await getCloud().signInWithGoogle();
+      setStatus(authFeedbackEl, "");
     } catch (err) {
       setStatus(authFeedbackEl, err.message || "Google sign-in failed.", true);
     }
@@ -163,15 +197,13 @@ export function createSettingsView({
   }
 
   function render() {
-    const autoDaily = getCurrentSettings().autoDailyAllowance || {};
-    if (!settingsFormLoaded) {
-      autoEnabledEl.checked = Boolean(autoDaily.enabled);
-      autoAmountEl.value = autoDaily.amount_cents ? (autoDaily.amount_cents / 100).toFixed(2) : "";
-      autoNoteEl.value = autoDaily.note || "";
-      settingsFormLoaded = true;
-    }
+    syncAutoDailyForm();
     renderCustomCategories();
   }
+
+  autoEnabledEl.addEventListener("change", () => { autoDailyFormDirty = true; });
+  autoAmountEl.addEventListener("input", () => { autoDailyFormDirty = true; });
+  autoNoteEl.addEventListener("input", () => { autoDailyFormDirty = true; });
 
   function downloadFile(filename, content, mimeType) {
     const blob = new Blob([content], { type: mimeType });
@@ -238,6 +270,8 @@ export function createSettingsView({
         },
       });
       setCurrentSettings(saved);
+      autoDailyFormDirty = false;
+      syncAutoDailyForm();
       setStatus(autoStatusEl, "Auto-daily setting saved.");
       await runAutoDaily(true);
       renderApp();
@@ -260,6 +294,11 @@ export function createSettingsView({
   return {
     updateAuthUI,
     render,
+    setSettingsLoaded: (loaded) => {
+      if (settingsLoaded && !loaded) autoDailyFormDirty = false;
+      settingsLoaded = loaded;
+      updateSettingsAvailability();
+    },
     setSyncFeedback: (message) => {
       setStatus(authSyncStatusEl, message ? `Sync issue: ${message}` : "", Boolean(message));
       authSyncStatusEl.classList.toggle("hidden", !message);

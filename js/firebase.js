@@ -41,14 +41,37 @@ let unsubSettings = null;
 let onChangeCallback = () => {};
 let transactionsError = null;
 let settingsError = null;
+let transactionWriteError = null;
+let settingsWriteError = null;
+let authError = "";
+let settingsLoaded = false;
 
 function emit() {
-  const errors = [transactionsError, settingsError].filter(Boolean);
+  const errors = [transactionsError, settingsError, transactionWriteError, settingsWriteError].filter(Boolean);
   onChangeCallback({
     user: uid ? { uid, email: auth && auth.currentUser ? auth.currentUser.email : "" } : null,
     settings,
     error: errors.length ? errors.join(" ") : "",
+    authError,
+    settingsLoaded,
   });
+}
+
+function trackWrite(promise, target, fallbackMessage) {
+  promise.then(
+    () => {
+      if (target === "transactions") transactionWriteError = null;
+      else settingsWriteError = null;
+      emit();
+    },
+    (err) => {
+      console.error(`Firestore ${target} write error:`, err);
+      const message = (err && err.message) || fallbackMessage;
+      if (target === "transactions") transactionWriteError = message;
+      else settingsWriteError = message;
+      emit();
+    }
+  );
 }
 
 function requireUid() {
@@ -84,7 +107,8 @@ export async function initFirebase(onChange) {
   try {
     await getRedirectResult(auth);
   } catch (err) {
-    console.warn("Google redirect result warning:", err);
+    authError = err.message || "Google sign-in failed.";
+    console.error("Google redirect result error:", err);
   }
 
   // Report online/offline changes to the UI.
@@ -100,9 +124,12 @@ export async function initFirebase(onChange) {
     settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
     transactionsError = null;
     settingsError = null;
+    transactionWriteError = null;
+    settingsWriteError = null;
+    settingsLoaded = false;
 
+    emit();
     if (!user) {
-      emit();
       return;
     }
 
@@ -120,7 +147,7 @@ export async function initFirebase(onChange) {
     });
 
     const settingsRef = doc(db, "users", user.uid, "settings", "pockettrack");
-    unsubSettings = onSnapshot(settingsRef, (snap) => {
+    unsubSettings = onSnapshot(settingsRef, { includeMetadataChanges: true }, (snap) => {
       const data = snap.data() || {};
       settings = {
         autoDailyAllowance: {
@@ -129,6 +156,7 @@ export async function initFirebase(onChange) {
         },
         customCategories: Array.isArray(data.customCategories) ? data.customCategories : [],
       };
+      settingsLoaded = !snap.metadata.fromCache || snap.exists();
       settingsError = null;
       emit();
     }, (err) => {
@@ -157,6 +185,7 @@ function isIosStandalone() {
 
 export async function signInWithGoogle() {
   if (!auth) throw new Error("Firebase not initialized.");
+  authError = "";
   const provider = new GoogleAuthProvider();
   // iOS Home Screen web apps block popups; redirect is the reliable path there.
   if (isIosStandalone()) {
@@ -201,9 +230,10 @@ export async function saveSettings(nextSettings) {
     },
     customCategories: Array.isArray(nextSettings && nextSettings.customCategories) ? nextSettings.customCategories : [],
   };
+  const write = setDoc(doc(db, "users", userUid, "settings", "pockettrack"), merged, { merge: true });
   settings = merged; // optimistic local update (works offline)
   emit();
-  await setDoc(doc(db, "users", userUid, "settings", "pockettrack"), merged, { merge: true });
+  trackWrite(write, "settings", "Could not save settings. Check your internet and Firestore rules.");
   return merged;
 }
 
@@ -233,11 +263,12 @@ export async function addTransaction({
     uid: userUid,
     updated_at: serverTimestamp(),
   };
+  const write = setDoc(doc(db, "users", userUid, "transactions", txId), tx, { merge: false });
   // Firestore SDK queues this locally when offline and syncs on reconnect.
-  await setDoc(doc(db, "users", userUid, "transactions", txId), tx, { merge: false });
   const saved = { id: txId, ...tx };
   transactions = [...transactions, saved]; // optimistic local update
   emit();
+  trackWrite(write, "transactions", "Could not save transaction. Check your internet and Firestore rules.");
   return saved;
 }
 
@@ -256,18 +287,20 @@ export async function updateTransaction(id, updates) {
     uid: userUid,
     updated_at: serverTimestamp(),
   };
-  await setDoc(doc(db, "users", userUid, "transactions", id), next, { merge: true });
+  const write = setDoc(doc(db, "users", userUid, "transactions", id), next, { merge: true });
   const saved = { id, ...next };
   transactions = transactions.map((t) => (t.id === id ? saved : t));
   emit();
+  trackWrite(write, "transactions", "Could not update transaction. Check your internet and Firestore rules.");
   return saved;
 }
 
 export async function deleteTransaction(id) {
   const userUid = requireUid();
-  await deleteDoc(doc(db, "users", userUid, "transactions", id));
+  const write = deleteDoc(doc(db, "users", userUid, "transactions", id));
   transactions = transactions.filter((t) => t.id !== id);
   emit();
+  trackWrite(write, "transactions", "Could not delete transaction. Check your internet and Firestore rules.");
   return true;
 }
 

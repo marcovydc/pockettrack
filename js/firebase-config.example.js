@@ -5,7 +5,7 @@
 
 export const firebaseConfig = {
   apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  authDomain: "PASTE_PROJECT_ID.web.app",
   projectId: "PASTE_PROJECT_ID",
   storageBucket: "PASTE_PROJECT_ID.firebasestorage.app",
   messagingSenderId: "PASTE_SENDER_ID",

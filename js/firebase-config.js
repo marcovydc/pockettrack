@@ -3,7 +3,7 @@
 
 export const firebaseConfig = {
   apiKey: "AIzaSyB7a9hOwPIBm2VR6eeM8TfZwcfqpwVVLZU",
-  authDomain: "pockettrack-app.firebaseapp.com",
+  authDomain: "pockettrack-app.web.app",
   projectId: "pockettrack-app",
   storageBucket: "pockettrack-app.firebasestorage.app",
   messagingSenderId: "253382567366",

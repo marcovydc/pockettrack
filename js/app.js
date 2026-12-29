@@ -29,6 +29,7 @@ let cloud = null;
 let currentUser = null;
 let currentSettings = localStore.loadSettings();
 let autoDailyRunning = false;
+let entrySubmitPending = false;
 let lastAutoDailyDate = "";
 
 // ---------- elements ----------
@@ -80,6 +81,7 @@ function updateSyncPill() {
     syncPillEl.textContent = "Synced";
     syncPillEl.className = "pill online";
   }
+  syncPillEl.classList.toggle("hidden", $("screen-settings").classList.contains("active"));
   syncPillEl.disabled = !usingCloud || Boolean(currentUser);
 }
 
@@ -135,6 +137,7 @@ function showScreen(name) {
   screenDateEl.classList.toggle("hidden", name !== "today");
   if (name === "reports") reportsView.render();
   if (name === "transactions") transactionsView.renderTransactions();
+  updateSyncPill();
   window.scrollTo({ top: 0 });
 }
 
@@ -282,6 +285,7 @@ async function requestPersistentStorage() {
 // ---------- form submit ----------
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (entrySubmitPending) return;
   const type = selectedType();
   const editingId = entryIdEl.value;
   const local_date = dateEl.value;
@@ -292,6 +296,7 @@ form.addEventListener("submit", async (event) => {
   if (amount_cents <= 0) { alert("Amount must be more than 0."); return; }
   if (!local_date) { alert("Please pick a date."); return; }
 
+  entrySubmitPending = true;
   saveBtn.disabled = true;
   try {
     const payload = { type, amount_cents, category: categoryEl.value, note: noteEl.value, local_date };
@@ -302,6 +307,7 @@ form.addEventListener("submit", async (event) => {
   } catch (err) {
     alert(err.message || "Could not save entry.");
   } finally {
+    entrySubmitPending = false;
     saveBtn.disabled = false;
   }
 });
@@ -323,7 +329,7 @@ function registerServiceWorker() {
 async function init() {
   dateEl.value = todayLocalDate();
   reportsView.initialize();
-  settingsView.updateAuthUI();
+  if (!hasFirebaseConfig) settingsView.updateAuthUI();
   render();
   registerServiceWorker();
   requestPersistentStorage();
@@ -333,11 +339,13 @@ async function init() {
       cloud = await import("./firebase.js");
       store = cloud;
       usingCloud = true;
-      await cloud.initFirebase(({ user, settings, error }) => {
+      await cloud.initFirebase(({ user, settings, error, authError, settingsLoaded }) => {
         currentUser = user;
         currentSettings = settings || localStore.loadSettings();
+        settingsView.setSettingsLoaded(settingsLoaded);
         settingsView.updateAuthUI();
         settingsView.setSyncFeedback(error);
+        if (authError) settingsView.setAuthFeedback(authError, true);
         render();
       });
     } catch (err) {
