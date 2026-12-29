@@ -1,0 +1,60 @@
+﻿rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function validTransaction() {
+      return request.resource.data.keys().hasOnly(
+               ['type', 'amount_cents', 'category', 'note', 'local_date', 'created_at', 'source', 'uid', 'updated_at']
+             )
+             && request.resource.data.keys().hasAll(
+               ['type', 'amount_cents', 'category', 'note', 'local_date', 'created_at', 'source', 'uid', 'updated_at']
+             )
+             && request.resource.data.type in ['allowance', 'expense']
+             && request.resource.data.amount_cents is int
+             && request.resource.data.amount_cents > 0
+             && request.resource.data.amount_cents <= 1000000000000
+             && request.resource.data.category is string
+             && request.resource.data.category.size() <= 200
+             && request.resource.data.note is string
+             && request.resource.data.note.size() <= 500
+             && request.resource.data.local_date is string
+             && request.resource.data.local_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+             && request.resource.data.created_at is string
+             && request.resource.data.source in ['manual', 'auto-daily']
+             && request.resource.data.uid == request.auth.uid;
+    }
+
+    function validSettings() {
+      return request.resource.data.keys().hasOnly(['autoDailyAllowance', 'customCategories'])
+             && request.resource.data.keys().hasAll(['autoDailyAllowance', 'customCategories'])
+             && request.resource.data.autoDailyAllowance is map
+             && request.resource.data.autoDailyAllowance.enabled is bool
+             && request.resource.data.autoDailyAllowance.amount_cents is int
+             && request.resource.data.autoDailyAllowance.amount_cents >= 0
+             && request.resource.data.autoDailyAllowance.amount_cents <= 1000000000000
+             && request.resource.data.autoDailyAllowance.category is string
+             && request.resource.data.autoDailyAllowance.note is string
+             && request.resource.data.customCategories is list
+             && request.resource.data.customCategories.size() <= 50;
+    }
+
+    // Each user can only read/write their own rows; created_at cannot be changed.
+    match /users/{userId}/transactions/{txId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validTransaction();
+      allow update: if isOwner(userId) && validTransaction()
+                    && request.resource.data.created_at == resource.data.created_at;
+      allow delete: if isOwner(userId);
+    }
+
+    // NOTE: request.resource only exists on create/update, never on read/delete.
+    match /users/{userId}/settings/{docId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validSettings();
+      allow delete: if isOwner(userId);
+    }
+  }
+}

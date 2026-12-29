@@ -1,0 +1,324 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <!-- Fits iPhone width and safe areas instead of shrinking a desktop page -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PocketTrack" />
+  <meta name="theme-color" content="#17653f" />
+  <title>PocketTrack</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <img src="icons/icon.svg" width="22" height="22" alt="" />
+          <p class="eyebrow">PocketTrack</p>
+        </div>
+        <button id="sync-pill" class="pill muted" type="button" disabled>Local</button>
+      </div>
+      <h1 id="screen-title">Today</h1>
+      <p id="today-date" class="muted"></p>
+    </header>
+
+    <main>
+      <!-- ==================== TODAY ==================== -->
+      <section id="screen-today" class="screen active">
+        <section class="card hero">
+          <p class="label">Current balance</p>
+          <p id="balance-amount" class="balance">₱0.00</p>
+          <div class="summary-row">
+            <div class="summary-tile">
+              <p class="label">Money in today</p>
+              <p id="today-in" class="value in">₱0.00</p>
+            </div>
+            <div class="summary-tile">
+              <p class="label">Money out today</p>
+              <p id="today-out" class="value out">₱0.00</p>
+            </div>
+          </div>
+        </section>
+
+        <div class="quick-actions">
+          <button id="quick-expense" class="quick-btn expense" type="button">
+            <span class="quick-icon">−</span>
+            <span>Add expense</span>
+          </button>
+          <button id="quick-allowance" class="quick-btn allowance" type="button">
+            <span class="quick-icon">+</span>
+            <span>Add allowance</span>
+          </button>
+        </div>
+
+        <section class="card">
+          <div class="section-head">
+            <h2>Today's transactions</h2>
+            <p id="entry-count" class="muted">0 transactions</p>
+          </div>
+          <ul id="entry-list" class="entry-list">
+            <li class="muted empty">No entries yet for today.</li>
+          </ul>
+        </section>
+      </section>
+
+      <!-- ==================== HISTORY ==================== -->
+      <section id="screen-transactions" class="screen">
+        <section class="card">
+          <div class="section-head">
+            <h2>All transactions</h2>
+            <p id="transactions-count" class="muted">0 transactions</p>
+          </div>
+          <p class="muted small">Find a transaction by date, then edit or delete it.</p>
+          <label class="field">
+            <span>Filter by date</span>
+            <input id="transactions-date" type="date" />
+          </label>
+          <div id="transactions-filter-actions" class="row-actions hidden">
+            <button id="transactions-clear-filter" class="btn-secondary clear-date-btn" type="button">Show all dates</button>
+          </div>
+          <p id="transactions-summary" class="muted small" aria-live="polite"></p>
+        </section>
+
+        <section class="card">
+          <ul id="transactions-list" class="entry-list">
+            <li class="muted empty">No transactions yet.</li>
+          </ul>
+        </section>
+      </section>
+
+      <!-- ==================== REPORTS ==================== -->
+      <section id="screen-reports" class="screen">
+        <section class="card">
+          <div class="section-head">
+            <h2>Period summary</h2>
+          </div>
+          <p class="muted small">Compare money in, money out, and category spending by day, month, or year.</p>
+
+          <div class="segmented report-modes" role="group" aria-label="Report period">
+            <label><input type="radio" name="reportMode" value="day" checked /><span>Day</span></label>
+            <label><input type="radio" name="reportMode" value="month" /><span>Month</span></label>
+            <label><input type="radio" name="reportMode" value="year" /><span>Year</span></label>
+          </div>
+
+          <label class="field" id="report-day-wrap">
+            <span>Choose day</span>
+            <input id="report-day" type="date" />
+          </label>
+          <label class="field hidden" id="report-month-wrap">
+            <span>Choose month</span>
+            <input id="report-month" type="month" />
+          </label>
+          <label class="field hidden" id="report-year-wrap">
+            <span>Choose year</span>
+            <input id="report-year" type="number" min="2000" max="2100" step="1" />
+          </label>
+
+          <div class="report-totals">
+            <div class="report-total">
+              <p class="label">Allowance in</p>
+              <p id="report-in" class="value in">₱0.00</p>
+            </div>
+            <div class="report-total">
+              <p class="label">Spent</p>
+              <p id="report-out" class="value out">₱0.00</p>
+            </div>
+            <div class="report-total">
+              <p class="label">Net</p>
+              <p id="report-net" class="value">₱0.00</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-head">
+            <h2>By category</h2>
+          </div>
+          <ul id="report-categories" class="entry-list">
+            <li class="muted empty">No data for this period.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="report-breakdown-card">
+          <div class="section-head">
+            <h2 id="report-breakdown-title">Days</h2>
+          </div>
+          <ul id="report-breakdown" class="entry-list">
+            <li class="muted empty">No data for this period.</li>
+          </ul>
+        </section>
+
+        <details class="card report-transactions">
+          <summary class="section-head">
+            <h2>Transactions in period</h2>
+            <p id="report-count" class="muted">0 transactions</p>
+          </summary>
+          <ul id="report-list" class="entry-list">
+            <li class="muted empty">No transactions for this period.</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- ==================== SETTINGS ==================== -->
+      <section id="screen-settings" class="screen">
+        <section class="card" id="account-card">
+          <div class="section-head account-heading">
+            <h2>Account &amp; Sync</h2>
+            <span id="auth-state" class="account-badge local">Local only</span>
+          </div>
+          <p id="auth-status" class="muted small">Local mode: data stays on this device.</p>
+          <p id="auth-sync-status" class="muted small hidden" role="status" aria-live="polite"></p>
+
+          <div id="auth-signed-out" class="hidden">
+            <div class="row-actions auth-provider">
+              <button id="google-signin-btn" class="btn-primary" type="button">Continue with Google</button>
+            </div>
+            <p class="auth-divider muted small">Or continue with email</p>
+            <label class="field">
+              <span>Email</span>
+              <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email" />
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password" />
+            </label>
+            <div class="row-actions auth-actions">
+              <button id="sign-in-btn" class="btn-primary" type="button">Sign in</button>
+              <button id="sign-up-btn" class="btn-secondary" type="button">Create account</button>
+            </div>
+            <p class="muted small auth-help">First sign-in requires internet. Afterward, your entries stay available offline on this device.</p>
+          </div>
+
+          <div id="auth-signed-in" class="hidden">
+            <p class="muted small account-user-label">Account</p>
+            <p id="auth-user" class="small account-user"></p>
+            <div class="row-actions">
+              <button id="sign-out-btn" class="btn-secondary" type="button">Sign out</button>
+            </div>
+          </div>
+          <p id="auth-feedback" class="muted small" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card">
+          <div class="section-head">
+            <h2>Auto-daily allowance</h2>
+            <label class="switch">
+              <input id="auto-enabled" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="muted small">Adds today's allowance automatically once per day when you open the app. No background service.</p>
+          <label class="field">
+            <span>Amount (₱)</span>
+            <input id="auto-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" />
+          </label>
+          <label class="field">
+            <span>Note (optional)</span>
+            <input id="auto-note" type="text" maxlength="60" placeholder="Daily allowance" />
+          </label>
+          <div class="row-actions">
+            <button id="auto-save" class="btn-primary btn-inline settings-save" type="button">Save auto-daily</button>
+          </div>
+          <p id="auto-status" class="muted small"></p>
+        </section>
+
+        <section class="card">
+          <h2>Custom categories</h2>
+          <p class="muted small">Add your own expense categories (e.g. Load, Pets, School).</p>
+          <div id="custom-category-list" class="chip-list"></div>
+          <div class="row-actions">
+            <input id="custom-category-input" class="inline-input" type="text" maxlength="20" placeholder="New category" />
+            <button id="custom-category-add" class="btn-secondary" type="button">Add</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Backup &amp; storage</h2>
+          <p class="muted small">Export a copy anytime. Keep the same app URL so your data and login stay connected.</p>
+          <div class="row-actions">
+            <button id="export-csv" class="btn-secondary" type="button">Export CSV</button>
+            <button id="export-json" class="btn-secondary" type="button">Export JSON</button>
+          </div>
+          <p id="settings-status" class="muted small"></p>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- Bottom navigation (native app feel on iPhone) -->
+  <nav class="bottom-nav" aria-label="Screens">
+    <button class="nav-btn active" data-screen="today" type="button">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+      <span>Today</span>
+    </button>
+    <button class="nav-btn" data-screen="transactions" type="button">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6M9 16h3" /></svg>
+      <span>Transactions</span>
+    </button>
+    <button class="nav-btn" data-screen="reports" type="button">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h17" /><path d="M8 16v-5M13 16V7M18 16v-8" /></svg>
+      <span>Reports</span>
+    </button>
+    <button class="nav-btn" data-screen="settings" type="button">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 1.8Z" /></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <!-- Quick-add / edit bottom sheet -->
+  <div id="sheet-backdrop" class="sheet-backdrop hidden">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="form-title">
+      <div class="sheet-handle"></div>
+      <div class="section-head">
+        <h2 id="form-title">Add entry</h2>
+        <button id="sheet-close" class="btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <form id="entry-form">
+        <input id="entry-id" type="hidden" />
+
+        <div class="segmented" role="group" aria-label="Entry type">
+          <label><input type="radio" name="type" value="expense" checked /><span>Expense</span></label>
+          <label><input type="radio" name="type" value="allowance" /><span>Allowance</span></label>
+        </div>
+
+        <label class="field amount-field">
+          <span>Amount (₱)</span>
+          <input id="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required />
+        </label>
+
+        <div class="field">
+          <span id="category-label">Category</span>
+          <div id="category-chips" class="chip-list"></div>
+          <input id="category" type="hidden" name="category" value="Food" />
+        </div>
+
+        <label class="field">
+          <span>Note (optional)</span>
+          <input id="note" type="text" maxlength="60" placeholder="e.g. Jollibee" />
+        </label>
+
+        <label class="field">
+          <span>Date</span>
+          <input id="date" type="date" required />
+        </label>
+
+        <div class="row-actions sheet-actions">
+          <button type="submit" class="btn-primary btn-inline" id="save-btn">Save</button>
+          <button id="cancel-edit" class="btn-secondary hidden" type="button">Cancel</button>
+          <button id="delete-entry" class="btn-secondary danger hidden" type="button">Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
